@@ -1,0 +1,67 @@
+{{- if .Values.migrations.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "global-privacy-os.fullname" . }}-migrate
+  labels:
+    {{- include "global-privacy-os.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: {{ .Values.migrations.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrations.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        {{- include "global-privacy-os.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: migration
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ default (include "global-privacy-os.fullname" .) .Values.serviceAccount.name }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: migrate
+          image: "{{ .Values.images.migrations.repository }}:{{ required "images.migrations.tag is required" .Values.images.migrations.tag }}"
+          imagePullPolicy: {{ .Values.images.migrations.pullPolicy }}
+          args:
+            - "-path=/migrations"
+            - "-database=$(DATABASE_URL)"
+            - "up"
+          envFrom:
+            - secretRef:
+                name: {{ .Values.runtimeSecretName }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          {{- if .Values.databaseTLS.enabled }}
+          volumeMounts:
+            - name: database-ca
+              mountPath: /etc/ssl/rds
+              readOnly: true
+          {{- end }}
+      {{- if .Values.databaseTLS.enabled }}
+      volumes:
+        - name: database-ca
+          configMap:
+            name: {{ .Values.databaseTLS.caConfigMapName }}
+            items:
+              - key: {{ .Values.databaseTLS.caFileName }}
+                path: global-bundle.pem
+      {{- end }}
+{{- end }}

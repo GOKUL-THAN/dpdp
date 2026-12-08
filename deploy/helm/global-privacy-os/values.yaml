@@ -1,0 +1,122 @@
+environment: staging
+
+nameOverride: ""
+fullnameOverride: ""
+
+imagePullSecrets: []
+serviceAccount:
+  create: true
+  name: ""
+
+images:
+  backend:
+    repository: ghcr.io/example/global-privacy-os-backend
+    tag: ""
+    pullPolicy: IfNotPresent
+  frontend:
+    repository: ghcr.io/example/global-privacy-os-frontend
+    tag: ""
+    pullPolicy: IfNotPresent
+  migrations:
+    repository: ghcr.io/example/global-privacy-os-migrations
+    tag: ""
+    pullPolicy: IfNotPresent
+
+config:
+  keycloakWebClientID: global-privacy-os-web
+  logLevel: info
+
+runtimeSecretName: global-privacy-os-runtime
+
+databaseTLS:
+  enabled: false
+  caConfigMapName: rds-ca-bundle
+  caFileName: global-bundle.pem
+
+backend:
+  replicas: 2
+  port: 8080
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+
+frontend:
+  replicas: 2
+  port: 3000
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 70
+
+auditDocuments:
+  enabled: true
+  storageClassName: ""
+  accessModes:
+    - ReadWriteMany
+  size: 20Gi
+  existingClaim: ""
+
+aws:
+  certificateArn: ""
+  wafAclArn: ""
+
+migrations:
+  enabled: true
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+
+nats:
+  enabled: true
+  image: nats:2.11.8-alpine
+  replicas: 3
+  authSecretName: global-privacy-os-nats
+  storageClassName: ""
+  storageSize: 20Gi
+  maxFileStoreBytes: 8589934592
+  disruptionBudgetMinAvailable: 2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+ingress:
+  enabled: false
+  className: nginx
+  annotations: {}
+  tls: []
+  hosts:
+    app: privacy.example.com
+    api: api.privacy.example.com
+
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  authorizationSecretName: global-privacy-os-runtime
+  authorizationSecretKey: PROMETHEUS_SCRAPE_TOKEN
+
+alerts:
+  enabled: true
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1

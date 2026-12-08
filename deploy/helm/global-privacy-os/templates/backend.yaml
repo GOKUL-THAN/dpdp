@@ -1,0 +1,138 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "global-privacy-os.fullname" . }}-backend
+  labels:
+    {{- include "global-privacy-os.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  replicas: {{ .Values.backend.replicas }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "global-privacy-os.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: backend
+  template:
+    metadata:
+      labels:
+        {{- include "global-privacy-os.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: backend
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /metrics
+        prometheus.io/port: {{ .Values.backend.port | quote }}
+    spec:
+      serviceAccountName: {{ default (include "global-privacy-os.fullname" .) .Values.serviceAccount.name }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "global-privacy-os.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: backend
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: backend
+          image: "{{ .Values.images.backend.repository }}:{{ required "images.backend.tag is required" .Values.images.backend.tag }}"
+          imagePullPolicy: {{ .Values.images.backend.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.backend.port }}
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ include "global-privacy-os.fullname" . }}-config
+            - secretRef:
+                name: {{ .Values.runtimeSecretName }}
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: audit-documents
+              mountPath: /var/lib/global-privacy-os/audit-documents
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.databaseTLS.enabled }}
+            - name: database-ca
+              mountPath: /etc/ssl/rds
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: audit-documents
+          {{- if .Values.auditDocuments.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ default (printf "%s-audit-documents" (include "global-privacy-os.fullname" .)) .Values.auditDocuments.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        {{- if .Values.databaseTLS.enabled }}
+        - name: database-ca
+          configMap:
+            name: {{ .Values.databaseTLS.caConfigMapName }}
+            items:
+              - key: {{ .Values.databaseTLS.caFileName }}
+                path: global-bundle.pem
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "global-privacy-os.fullname" . }}-backend
+  labels:
+    {{- include "global-privacy-os.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+  {{- if eq .Values.ingress.className "alb" }}
+  annotations:
+    alb.ingress.kubernetes.io/healthcheck-path: /health/ready
+  {{- end }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "global-privacy-os.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+  ports:
+    - name: http
+      port: {{ .Values.backend.port }}
+      targetPort: http
+      protocol: TCP

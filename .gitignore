@@ -1,0 +1,21 @@
+.env
+.env.*
+!.env.example
+!.env.production.example
+node_modules/
+.next/
+coverage/
+dist/
+bin/
+*.log
+.DS_Store
+apps/backend/bin/
+
+# Terraform working data and environment-specific deployment inputs
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+backend-*.hcl
+!backend-*.hcl.example

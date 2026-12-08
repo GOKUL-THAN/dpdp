@@ -1,0 +1,131 @@
+{
+  "realm": "global-privacy-os",
+  "enabled": true,
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": true,
+  "rememberMe": true,
+  "verifyEmail": true,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "offlineSessionIdleTimeout": 2592000,
+  "eventsEnabled": true,
+  "eventsListeners": ["jboss-logging"],
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "LOGOUT",
+    "CODE_TO_TOKEN",
+    "REFRESH_TOKEN",
+    "UPDATE_PASSWORD",
+    "VERIFY_EMAIL"
+  ],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
+  "editUsernameAllowed": false,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "bruteForceStrategy": "MULTIPLE",
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "minimumQuickLoginWaitSeconds": 60,
+  "quickLoginCheckMilliSeconds": 1000,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "requiredActions": [
+    {
+      "alias": "CONFIGURE_TOTP",
+      "name": "Configure one-time password",
+      "providerId": "CONFIGURE_TOTP",
+      "enabled": true,
+      "defaultAction": true,
+      "priority": 10
+    },
+    {
+      "alias": "VERIFY_EMAIL",
+      "name": "Verify Email",
+      "providerId": "VERIFY_EMAIL",
+      "enabled": true,
+      "defaultAction": true,
+      "priority": 30
+    }
+  ],
+  "roles": {
+    "realm": [
+      { "name": "privacy-admin", "description": "Privacy platform administration" },
+      { "name": "privacy-manager", "description": "Privacy operations" },
+      { "name": "assistant-user", "description": "Use the permission-aware privacy intelligence assistant" },
+      { "name": "assistant-curator", "description": "Ingest assistant knowledge sources and manage source metadata" },
+      { "name": "assistant-reviewer", "description": "Independently review and approve assistant knowledge sources" },
+      { "name": "integration-admin", "description": "Register, schedule, and administer tenant data connectors" },
+      { "name": "integration-operator", "description": "Read integration configuration, health, discovery, and sync reports" },
+      { "name": "integration-agent", "description": "Customer-side service agent for assigned metadata discovery jobs" },
+      { "name": "integration-auditor", "description": "Read append-only connector and discovery audit events" },
+      { "name": "workflow-admin", "description": "Design, configure, enable, and manage tenant workflow definitions and notification templates" },
+      { "name": "workflow-operator", "description": "Operate workflow runs, event intake, history, and task queues" },
+      { "name": "workflow-user", "description": "View assigned workflow tasks and act on tasks assigned to the authenticated subject" },
+      { "name": "workflow-approver", "description": "Accept or reject workflow approvals assigned to the authenticated subject" },
+      { "name": "workflow-worker", "description": "Service identity for tenant-scoped workflow scheduling, retries, escalation, and delivery" },
+      { "name": "executive-reader", "description": "Read aggregate executive compliance dashboard reports" },
+      { "name": "privacy-auditor", "description": "Read-only access to assigned audit scopes" },
+      { "name": "audit-manager", "description": "Manage audit projects, scopes, testing, findings, and evidence" },
+      { "name": "audit-reviewer", "description": "Independently review audit evidence, findings, reports, and actions" },
+      { "name": "audit-auditor", "description": "Read-only access to assigned audit scopes" },
+      { "name": "external-auditor", "description": "External read-only access to assigned audit scopes" },
+      { "name": "audit-action-owner", "description": "Read and update assigned corrective actions" },
+      { "name": "grievance-officer", "description": "Work privacy complaints assigned to the officer" },
+      { "name": "grievance-manager", "description": "Manage grievance cases, jurisdiction timelines, and reports" },
+      { "name": "grievance-reviewer", "description": "Independently review grievance timelines, resolutions, and regulatory escalations" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "global-privacy-os-web",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "redirectUris": ["http://localhost:3000/*"],
+      "webOrigins": ["http://localhost:3000"]
+    },
+    {
+      "clientId": "global-privacy-os-api",
+      "enabled": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "secret": "change-me-local",
+      "protocolMappers": []
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-global-privacy-os-api",
+      "enabled": true,
+      "serviceAccountClientId": "global-privacy-os-api",
+      "realmRoles": ["privacy-admin"],
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "manage-events",
+          "view-events",
+          "manage-realm"
+        ]
+      }
+    }
+  ]
+}

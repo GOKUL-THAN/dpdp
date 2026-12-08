@@ -1,0 +1,22 @@
+{{- if .Values.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "global-privacy-os.fullname" . }}-backend
+  labels:
+    {{- include "global-privacy-os.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "global-privacy-os.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: backend
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.serviceMonitor.interval }}
+      authorization:
+        type: Bearer
+        credentials:
+          name: {{ .Values.serviceMonitor.authorizationSecretName }}
+          key: {{ .Values.serviceMonitor.authorizationSecretKey }}
+{{- end }}

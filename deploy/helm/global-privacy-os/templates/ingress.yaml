@@ -1,0 +1,50 @@
+{{- if .Values.ingress.enabled }}
+{{- $annotations := deepCopy .Values.ingress.annotations }}
+{{- if eq .Values.ingress.className "alb" }}
+{{- $_ := set $annotations "alb.ingress.kubernetes.io/certificate-arn" (required "aws.certificateArn is required for ALB ingress" .Values.aws.certificateArn) }}
+{{- if eq .Values.environment "production" }}
+{{- $_ := set $annotations "alb.ingress.kubernetes.io/wafv2-acl-arn" (required "aws.wafAclArn is required for production ALB ingress" .Values.aws.wafAclArn) }}
+{{- else if .Values.aws.wafAclArn }}
+{{- $_ := set $annotations "alb.ingress.kubernetes.io/wafv2-acl-arn" .Values.aws.wafAclArn }}
+{{- end }}
+{{- else if not .Values.ingress.tls }}
+{{- fail "ingress.tls is required for non-ALB ingress" }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "global-privacy-os.fullname" . }}
+  labels:
+    {{- include "global-privacy-os.labels" . | nindent 4 }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- with .Values.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.hosts.app | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "global-privacy-os.fullname" . }}-frontend
+                port:
+                  name: http
+    - host: {{ .Values.ingress.hosts.api | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "global-privacy-os.fullname" . }}-backend
+                port:
+                  name: http
+{{- end }}

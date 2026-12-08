@@ -1,0 +1,12 @@
+aws_region                = "us-east-1"
+environment               = "staging"
+cluster_version           = "1.34"
+deployment_role_arn          = "arn:aws:iam::123456789012:role/global-privacy-os-deploy-staging"
+postgres_engine_version   = "16.6"
+database_instance_class   = "db.r6g.large"
+database_admin_username   = "gpos_admin"
+certificate_arn           = "arn:aws:acm:us-east-1:000000000000:certificate/replace-me"
+eks_min_size              = 3
+eks_desired_size          = 3
+eks_max_size              = 6
+redis_node_type           = "cache.t4g.small"

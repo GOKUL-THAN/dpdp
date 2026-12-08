@@ -1,0 +1,11 @@
+DROP TABLE grievance_regulatory_escalations;
+DROP TABLE grievance_documents;
+DROP TABLE grievance_communications;
+DROP TABLE grievance_events;
+DROP TABLE privacy_complaints;
+DROP TABLE grievance_timeline_rule_reviews;
+DROP TABLE grievance_timeline_rules;
+DROP FUNCTION protect_grievance_regulatory_escalation();
+DROP FUNCTION protect_privacy_complaint();
+DROP FUNCTION protect_grievance_timeline_rule();
+DROP FUNCTION reject_grievance_append_only_mutation();

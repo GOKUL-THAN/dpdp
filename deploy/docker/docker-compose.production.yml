@@ -1,0 +1,79 @@
+services:
+  migrate:
+    image: ${MIGRATIONS_IMAGE:?MIGRATIONS_IMAGE is required}
+    restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+    command: ["-path=/migrations", "-database=${DATABASE_URL:?DATABASE_URL is required}", "up"]
+
+  backend:
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE is required}
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      APP_ENV: production
+      BACKEND_PORT: 8080
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      REDIS_URL: ${REDIS_URL:?REDIS_URL is required}
+      NATS_URL: ${NATS_URL:?NATS_URL is required}
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:?KEYCLOAK_ISSUER is required}
+      KEYCLOAK_WEB_CLIENT_ID: ${KEYCLOAK_WEB_CLIENT_ID:-global-privacy-os-web}
+      KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID:?KEYCLOAK_ADMIN_CLIENT_ID is required}
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:?KEYCLOAK_ADMIN_CLIENT_SECRET is required}
+      NOTICE_AI_BASE_URL: ${NOTICE_AI_BASE_URL:-}
+      NOTICE_AI_API_KEY: ${NOTICE_AI_API_KEY:-}
+      NOTICE_AI_MODEL: ${NOTICE_AI_MODEL:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-}
+      AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-}
+      AI_DOCUMENT_ENCRYPTION_KEY: ${AI_DOCUMENT_ENCRYPTION_KEY:-}
+      AI_DATA_PROCESSING_APPROVED: ${AI_DATA_PROCESSING_APPROVED:-false}
+      OPENSEARCH_URL: ${OPENSEARCH_URL:-}
+      OPENSEARCH_USERNAME: ${OPENSEARCH_USERNAME:-}
+      OPENSEARCH_PASSWORD: ${OPENSEARCH_PASSWORD:-}
+      AGE_ASSURANCE_ENDPOINT: ${AGE_ASSURANCE_ENDPOINT:-}
+      AGE_ASSURANCE_TOKEN: ${AGE_ASSURANCE_TOKEN:-}
+      VAULT_ADDR: ${VAULT_ADDR:-}
+      VAULT_TOKEN: ${VAULT_TOKEN:-}
+      VAULT_TRANSIT_KEY: ${VAULT_TRANSIT_KEY:-}
+      WORKFLOW_EMAIL_ENDPOINT: ${WORKFLOW_EMAIL_ENDPOINT:-}
+      WORKFLOW_SMS_ENDPOINT: ${WORKFLOW_SMS_ENDPOINT:-}
+      AUDIT_DOCUMENT_ROOT: /var/lib/global-privacy-os/audit-documents
+      AUDIT_DOCUMENT_ENCRYPTION_KEY: ${AUDIT_DOCUMENT_ENCRYPTION_KEY:?AUDIT_DOCUMENT_ENCRYPTION_KEY is required}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - audit_documents:/var/lib/global-privacy-os/audit-documents
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+
+  frontend:
+    image: ${FRONTEND_IMAGE:?FRONTEND_IMAGE is required}
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
+      NEXT_PUBLIC_KEYCLOAK_URL: ${NEXT_PUBLIC_KEYCLOAK_URL:?NEXT_PUBLIC_KEYCLOAK_URL is required}
+      NEXT_PUBLIC_KEYCLOAK_REALM: ${NEXT_PUBLIC_KEYCLOAK_REALM:-global-privacy-os}
+      NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${NEXT_PUBLIC_KEYCLOAK_CLIENT_ID:-global-privacy-os-web}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+
+volumes:
+  audit_documents:

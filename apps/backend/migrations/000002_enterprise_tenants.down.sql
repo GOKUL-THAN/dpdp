@@ -1,0 +1,11 @@
+DROP TABLE IF EXISTS employees;
+DROP TABLE IF EXISTS departments;
+DROP TABLE IF EXISTS branches;
+DROP TABLE IF EXISTS tenant_memberships;
+DROP TABLE IF EXISTS organisations;
+DROP TABLE IF EXISTS tenant_feature_entitlements;
+DROP TABLE IF EXISTS tenants;
+DROP TABLE IF EXISTS subscription_plans;
+DROP TYPE IF EXISTS employee_status;
+DROP TYPE IF EXISTS membership_status;
+DROP TYPE IF EXISTS tenant_status;

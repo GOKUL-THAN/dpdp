@@ -1,0 +1,11 @@
+DROP TABLE transfer_events;
+DROP TABLE transfer_reviews;
+DROP TABLE transfer_assessments;
+DROP TABLE transfer_rule_reviews;
+DROP TABLE transfer_rules;
+DROP TABLE transfer_evidence;
+DROP TABLE transfer_cases;
+DROP FUNCTION protect_transfer_case_decision();
+DROP FUNCTION validate_transfer_review();
+DROP FUNCTION reject_transfer_audit_mutation();
+DROP FUNCTION protect_transfer_rule();

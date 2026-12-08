@@ -1,0 +1,21 @@
+DROP TRIGGER IF EXISTS regulatory_obligation_activation_guard ON regulatory_obligations;
+DROP TRIGGER IF EXISTS applicability_rule_activation_guard ON applicability_rules;
+DROP TRIGGER IF EXISTS legal_provision_activation_guard ON legal_provisions;
+DROP TRIGGER IF EXISTS regulation_version_activation_guard ON regulation_versions;
+DROP TRIGGER IF EXISTS regulation_activation_guard ON regulations;
+DROP FUNCTION IF EXISTS require_approved_activation();
+
+DROP TABLE IF EXISTS regulatory_change_notifications;
+DROP TABLE IF EXISTS regulatory_deadlines;
+DROP TABLE IF EXISTS regulatory_obligations;
+DROP TABLE IF EXISTS tenant_applicability_assessments;
+DROP TABLE IF EXISTS regulatory_changes;
+DROP TABLE IF EXISTS regulatory_reviews;
+DROP TABLE IF EXISTS applicability_rules;
+DROP TABLE IF EXISTS regulation_amendments;
+DROP TABLE IF EXISTS legal_provisions;
+DROP TABLE IF EXISTS regulation_versions;
+DROP TABLE IF EXISTS regulations;
+DROP TABLE IF EXISTS official_legal_sources;
+DROP TABLE IF EXISTS regulatory_authorities;
+DROP TABLE IF EXISTS jurisdictions;

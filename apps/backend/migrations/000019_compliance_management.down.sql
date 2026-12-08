@@ -1,0 +1,11 @@
+DROP TABLE compliance_audit_events;
+DROP TABLE compliance_remediation_tasks;
+DROP TABLE compliance_remediation_plans;
+DROP TABLE compliance_assessments;
+DROP TABLE compliance_evidence;
+DROP TABLE compliance_control_mappings;
+DROP TABLE compliance_controls;
+DROP TABLE compliance_obligations;
+DROP FUNCTION reject_compliance_evidence_mutation();
+DROP FUNCTION guard_compliance_control();
+DROP FUNCTION guard_compliance_review_transition();

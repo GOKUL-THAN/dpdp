@@ -1,0 +1,10 @@
+DROP TABLE security_audit_events;
+DROP TABLE security_events;
+DROP TABLE security_access_assignments;
+DROP TABLE security_access_requests;
+DROP TABLE security_resources;
+DROP FUNCTION reject_security_audit_mutation();
+DROP FUNCTION guard_security_event_acknowledgement();
+DROP FUNCTION guard_security_assignment();
+DROP FUNCTION guard_security_access_request();
+DROP FUNCTION guard_security_resource_transition();

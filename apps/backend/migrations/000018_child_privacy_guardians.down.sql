@@ -1,0 +1,9 @@
+DROP TABLE child_privacy_audit_events;
+DROP TABLE child_guardian_consent_events;
+DROP TABLE child_guardian_relationships;
+DROP TABLE child_age_assessments;
+DROP TABLE child_privacy_policies;
+DROP FUNCTION reject_child_privacy_mutation();
+DROP FUNCTION guard_child_consent_event();
+DROP FUNCTION guard_child_guardian_relationship();
+DROP FUNCTION guard_child_privacy_policy();

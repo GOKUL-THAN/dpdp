@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "global-privacy-os.fullname" . }}-config
+  labels:
+    {{- include "global-privacy-os.labels" . | nindent 4 }}
+data:
+  APP_ENV: {{ .Values.environment | quote }}
+  BACKEND_PORT: {{ .Values.backend.port | quote }}
+  KEYCLOAK_WEB_CLIENT_ID: {{ .Values.config.keycloakWebClientID | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  AUDIT_DOCUMENT_ROOT: /var/lib/global-privacy-os/audit-documents

@@ -1,0 +1,13 @@
+DROP TABLE impact_events;
+DROP TABLE impact_reviews;
+DROP TABLE impact_evidence;
+DROP TABLE impact_controls;
+ALTER TABLE impact_risks DROP CONSTRAINT impact_risks_last_action_fk;
+DROP TABLE impact_risk_actions;
+DROP TABLE impact_risks;
+DROP TABLE impact_assessments;
+DROP FUNCTION reject_impact_audit_mutation();
+DROP FUNCTION guard_impact_risk_mutation();
+DROP FUNCTION guard_impact_child_mutation();
+DROP FUNCTION protect_impact_assessment();
+DROP FUNCTION validate_impact_assessment_initial_state();

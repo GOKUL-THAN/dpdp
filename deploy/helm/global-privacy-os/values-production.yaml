@@ -1,0 +1,55 @@
+environment: production
+config:
+  logLevel: info
+
+imagePullSecrets:
+  - name: global-privacy-os-registry
+
+images:
+  backend:
+    tag: production
+  frontend:
+    tag: production
+  migrations:
+    tag: production
+
+databaseTLS:
+  enabled: true
+
+backend:
+  replicas: 3
+  autoscaling:
+    minReplicas: 3
+    maxReplicas: 20
+
+frontend:
+  replicas: 3
+  autoscaling:
+    minReplicas: 3
+    maxReplicas: 16
+
+auditDocuments:
+  storageClassName: efs-sc
+  accessModes:
+    - ReadWriteMany
+  size: 100Gi
+
+nats:
+  storageClassName: gp3
+  storageSize: 50Gi
+  maxFileStoreBytes: 42949672960
+
+ingress:
+  enabled: true
+  className: alb
+  hosts:
+    app: privacy.example.com
+    api: api.privacy.example.com
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+
+serviceMonitor:
+  enabled: true

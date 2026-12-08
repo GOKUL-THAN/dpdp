@@ -1,0 +1,1161 @@
+openapi: 3.1.0
+info:
+  title: GLOBAL PRIVACY OS API
+  version: 0.1.0
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/v1/assistant/ask:
+    post:
+      operationId: askPrivacyIntelligenceAssistant
+      description: >-
+        Tenant- and organisation-scoped RAG analysis. Requires an assistant role,
+        MFA, and explicit confirmation before sending text to the configured
+        AI/embedding provider. Legal answers require complete approved official
+        citations. Responses are advisory drafts and never execute actions.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - organisation_id
+                - task
+                - question
+                - confirm_external_processing
+              properties:
+                organisation_id:
+                  type: string
+                  format: uuid
+                task:
+                  type: string
+                  enum:
+                    - regulatory_research
+                    - legal_document_search
+                    - privacy_notice_analysis
+                    - contract_analysis
+                    - pii_classification
+                    - compliance_gap_analysis
+                    - risk_summary
+                    - breach_report_assistance
+                    - audit_preparation
+                    - regulatory_change_summary
+                    - inventory_search
+                question:
+                  type: string
+                  maxLength: 8000
+                material:
+                  type: string
+                  maxLength: 30000
+                  description: Optional untrusted text to analyse.
+                confirm_external_processing:
+                  type: boolean
+                  const: true
+      responses:
+        "200":
+          description: Advisory answer with server-validated citations and limitations.
+        "400":
+          description: Invalid request.
+        "403":
+          description: Assistant role or MFA is missing.
+        "503":
+          description: Assistant provider or explicit data-processing approval is not configured.
+  /api/v1/assistant/documents:
+    get:
+      operationId: listAssistantDocuments
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: organisation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Organisation-scoped source metadata and review status.
+    post:
+      operationId: ingestAssistantDocument
+      description: >-
+        Ingests text into encrypted chunks as a pending-review source. A separate
+        reviewer must approve the source before retrieval.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - organisation_id
+                - title
+                - source_type
+                - content
+                - confirm_external_processing
+              properties:
+                organisation_id:
+                  type: string
+                  format: uuid
+                title:
+                  type: string
+                  maxLength: 240
+                source_type:
+                  type: string
+                  enum:
+                    - official_legal
+                    - privacy_notice
+                    - contract
+                    - assessment
+                    - incident
+                    - audit
+                    - other
+                content:
+                  type: string
+                  maxLength: 60000
+                official_source_url:
+                  type: string
+                  format: uri
+                jurisdiction:
+                  type: string
+                regulation:
+                  type: string
+                legal_provision:
+                  type: string
+                effective_date:
+                  type: string
+                  format: date
+                verification_date:
+                  type: string
+                  format: date
+                issuing_authority:
+                  type: string
+                allowed_roles:
+                  type: array
+                  items:
+                    type: string
+                  maxItems: 20
+                confirm_external_processing:
+                  type: boolean
+                  const: true
+      responses:
+        "201":
+          description: Source stored in the pending human-review queue.
+  /api/v1/assistant/documents/review:
+    post:
+      operationId: reviewAssistantDocument
+      description: Independent MFA-protected approval or rejection with an audit rationale.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - organisation_id
+                - document_id
+                - decision
+                - rationale
+              properties:
+                organisation_id:
+                  type: string
+                  format: uuid
+                document_id:
+                  type: string
+                  format: uuid
+                decision:
+                  type: string
+                  enum: [approve, reject]
+                rationale:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+      responses:
+        "200":
+          description: Source review completed.
+  /api/v1/assistant/answers:
+    get:
+      operationId: listAssistantDrafts
+      description: MFA-protected access to encrypted assistant drafts for independent review.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: organisation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Assistant drafts and their review status.
+  /api/v1/assistant/answers/review:
+    post:
+      operationId: reviewAssistantDraft
+      description: >-
+        Records acceptance for advisory use or rejection, with independent
+        reviewer and rationale. This does not approve legal decisions or
+        execute operations.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [organisation_id, draft_id, decision, rationale]
+              properties:
+                organisation_id:
+                  type: string
+                  format: uuid
+                draft_id:
+                  type: string
+                  format: uuid
+                decision:
+                  type: string
+                  enum: [accept_advisory, reject]
+                rationale:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+      responses:
+        "200":
+          description: Assistant draft review recorded.
+  /api/v1/integrations/connector-types:
+    get:
+      operationId: listIntegrationConnectorTypes
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: >-
+            Connector catalogue, built-in adapter types (PostgreSQL and MySQL),
+            metadata permissions, and accepted secret-reference schemes.
+  /api/v1/integrations/connectors:
+    get:
+      operationId: listIntegrationConnectors
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: organisation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Connector settings and health. Secret references and secret material are omitted.
+    post:
+      operationId: registerIntegrationConnector
+      description: >-
+        Creates a scheduled connector using a secret-manager reference and
+        explicitly assigned agent subjects. Raw credentials are rejected.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - organisation_id
+                - name
+                - connector_type
+                - source_system
+                - credential_reference
+                - agent_subjects
+                - permissions
+                - schedule_interval_seconds
+                - max_attempts
+              properties:
+                organisation_id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                  maxLength: 160
+                connector_type:
+                  type: string
+                  enum: [postgresql, mysql, mongodb, aws, azure, google_cloud, salesforce, microsoft_365, sap, snowflake, rest_api, webhook]
+                source_system:
+                  type: string
+                  maxLength: 120
+                configuration:
+                  type: object
+                  description: Non-secret, allowlisted scope and endpoint metadata only.
+                credential_reference:
+                  type: string
+                  pattern: "^(secret|vault|aws-sm|azure-kv|gcp-sm)://"
+                agent_subjects:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: string
+                permissions:
+                  type: array
+                  items:
+                    type: string
+                    enum: [read_metadata, read_schema, scan_locally]
+                schedule_interval_seconds:
+                  type: integer
+                  minimum: 300
+                  maximum: 2592000
+                max_attempts:
+                  type: integer
+                  minimum: 1
+                  maximum: 10
+      responses:
+        "201":
+          description: Connector registered; its first discovery run is due immediately.
+  /api/v1/integrations/connectors/{connectorId}:
+    patch:
+      operationId: updateIntegrationConnector
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: connectorId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [organisation_id]
+              properties:
+                organisation_id:
+                  type: string
+                  format: uuid
+                enabled:
+                  type: boolean
+                schedule_interval_seconds:
+                  type: integer
+                  minimum: 300
+                  maximum: 2592000
+      responses:
+        "200":
+          description: Connector schedule or enablement updated and audited.
+  /api/v1/integrations/discovery/runs:
+    get:
+      operationId: listIntegrationDiscoveryRuns
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: organisation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: connector_id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Discovery run outcomes, retry state, and metadata-only counts.
+  /api/v1/integrations/audit:
+    get:
+      operationId: listIntegrationAuditEvents
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: organisation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: connector_id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Append-only, tenant-scoped integration audit history.
+  /api/v1/integrations/agent/runs/claim:
+    post:
+      operationId: claimDueDiscoveryRuns
+      description: >-
+        Customer-side agents can claim due work only when their authenticated
+        subject is explicitly assigned to the connector. Returns a secret
+        reference, not credential material.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [organisation_id]
+              properties:
+                organisation_id:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: Claimed metadata discovery jobs.
+  /api/v1/integrations/agent/runs/{runId}/report:
+    post:
+      operationId: submitSanitisedDiscoveryReport
+      description: >-
+        Accepts approved schema metadata and classifications only. Unknown
+        fields and raw samples are rejected. Inventory and lineage changes are
+        persisted with the completion audit in one transaction.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: runId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: organisation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idempotency_key, assets]
+              properties:
+                idempotency_key:
+                  type: string
+                  minLength: 16
+                  maxLength: 128
+                assets:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: object
+                    required: [resource_key, name, asset_type, fields]
+                    properties:
+                      resource_key:
+                        type: string
+                      name:
+                        type: string
+                      asset_type:
+                        type: string
+                      storage_region:
+                        type: string
+                      record_count:
+                        type: integer
+                        minimum: 0
+                      fields:
+                        type: array
+                        items:
+                          type: object
+                          required: [name, data_type, nullable]
+                          properties:
+                            name:
+                              type: string
+                            data_type:
+                              type: string
+                            nullable:
+                              type: boolean
+                            detected_categories:
+                              type: array
+                              items:
+                                type: string
+                                enum: [identity, contact, financial, health, biometric, location, employment, online_identifier]
+                lineage:
+                  type: array
+                  maxItems: 5000
+                  items:
+                    type: object
+                    required: [from_resource_key, to_resource_key, relationship]
+                    properties:
+                      from_resource_key:
+                        type: string
+                      to_resource_key:
+                        type: string
+                      relationship:
+                        type: string
+                        enum: [derived_from, replicated_to, transformed_to, synchronized_to]
+      responses:
+        "200":
+          description: Idempotent discovery completion and inventory import result.
+  /api/v1/integrations/agent/runs/{runId}/fail:
+    post:
+      operationId: reportDiscoveryFailure
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: runId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [organisation_id, error_code]
+              properties:
+                organisation_id:
+                  type: string
+                  format: uuid
+                error_code:
+                  type: string
+                  enum: [provider_unavailable, authentication_failed, permission_denied, rate_limited, invalid_metadata, timeout, unknown]
+      responses:
+        "200":
+          description: Retry or final failure state and connector health.
+  /api/v1/dashboard/executive:
+    get:
+      operationId: getExecutiveDashboard
+      description: >-
+        Tenant- and organisation-scoped aggregate metrics with methodology,
+        comparisons, and trends. Requires executive-reader or privacy-admin.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: organisation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: from
+          description: Inclusive UTC date; defaults to the prior 365 days.
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          description: Inclusive UTC date; defaults to today.
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: country
+          description: Optional ISO country or jurisdiction code.
+          schema:
+            type: string
+        - in: query
+          name: department
+          description: Optional recorded department label.
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Evidence-backed dashboard snapshot with methodology notes.
+        "400":
+          description: Invalid date range, jurisdiction, department, or organisation identifier.
+        "403":
+          description: Executive dashboard role required.
+  /api/v1/dashboard/executive/export.csv:
+    get:
+      operationId: exportExecutiveDashboard
+      description: Aggregate CSV report; excludes case, evidence, and personal data.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: organisation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: country
+          schema:
+            type: string
+        - in: query
+          name: department
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Aggregate report in CSV format.
+          content:
+            text/csv:
+              schema:
+                type: string
+  /api/v1/public/grievances/{tenantId}/{organisationId}/complaints:
+    parameters:
+      - in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organisationId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: submitPublicGrievance
+      description: Requires an active, reviewed timeline rule for the complaint category and jurisdiction.
+      responses:
+        "202":
+          description: Complaint reference and one-time tracking token
+  /api/v1/public/grievances/{tenantId}/{organisationId}/complaints/{reference}/status:
+    parameters:
+      - in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organisationId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: reference
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: getPublicGrievanceStatus
+      description: Requires the one-time tracking token; returns only public outbound communications.
+      responses:
+        "200":
+          description: Public complaint status
+  /api/v1/grievances/rules:
+    get:
+      operationId: listGrievanceTimelineRules
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Organisation-scoped jurisdiction and category timeline rules
+    post:
+      operationId: createGrievanceTimelineRule
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Draft timeline rule
+  /api/v1/grievances/rules/review:
+    post:
+      operationId: reviewGrievanceTimelineRule
+      description: Requires an independent reviewer and trusted MFA.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Rule review recorded
+  /api/v1/grievances/rules/activate:
+    post:
+      operationId: activateGrievanceTimelineRule
+      description: Requires an approved, effective rule and trusted MFA.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Reviewed timeline rule activated
+  /api/v1/grievances/complaints:
+    get:
+      operationId: listGrievances
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Assigned cases or organisation queue
+    post:
+      operationId: registerStaffGrievance
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Complaint registered
+  /api/v1/grievances/complaints/action:
+    post:
+      operationId: applyGrievanceAction
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Workflow action and audit event recorded
+  /api/v1/grievances/complaints/review:
+    post:
+      operationId: reviewGrievanceResolution
+      description: Requires an independent reviewer and trusted MFA.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Resolution approved or returned for further work
+  /api/v1/grievances/complaints/communications:
+    get:
+      operationId: listGrievanceCommunications
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Complaint communication history
+    post:
+      operationId: recordGrievanceCommunication
+      description: Records a communication but does not send it.
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Communication record created
+  /api/v1/grievances/complaints/documents:
+    get:
+      operationId: listGrievanceDocuments
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Supporting document metadata and hashes
+    post:
+      operationId: uploadGrievanceDocument
+      description: Encrypted storage, restricted file types, maximum 10 MiB.
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Supporting document stored
+  /api/v1/grievances/documents/{documentId}:
+    parameters:
+      - in: path
+        name: documentId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: downloadGrievanceDocument
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Decrypted and integrity-verified document
+  /api/v1/grievances/complaints/escalations:
+    get:
+      operationId: listGrievanceRegulatoryEscalations
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Regulatory escalation records
+    post:
+      operationId: requestGrievanceRegulatoryEscalation
+      description: Requires independent approval before manual delivery.
+      security:
+        - bearerAuth: []
+      responses:
+        "202":
+          description: Escalation submitted for review
+  /api/v1/grievances/escalations/review:
+    post:
+      operationId: reviewGrievanceRegulatoryEscalation
+      description: Requires an independent reviewer and trusted MFA.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Escalation approved or rejected
+  /api/v1/grievances/escalations/action:
+    post:
+      operationId: recordGrievanceRegulatoryDelivery
+      description: Records manually completed delivery and acknowledgement; no notice is sent automatically.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Escalation delivery status updated
+  /api/v1/grievances/complaints/history:
+    get:
+      operationId: getGrievanceHistory
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Append-only complaint history
+  /api/v1/grievances/report:
+    get:
+      operationId: getGrievanceReport
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Aggregate complaint, overdue, and assignment metrics
+  /api/v1/change/documents:
+    get:
+      operationId: listIngestedDocuments
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Ingested official documents
+    post:
+      operationId: ingestOfficialDocument
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Official document ingested
+  /api/v1/change/impacts:
+    get:
+      operationId: listCustomerImpacts
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Customer impact assessments
+  /api/v1/policy/rules:
+    get:
+      operationId: listPolicyRules
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Versioned policy rules
+    post:
+      operationId: createPolicyRule
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Draft rule created
+  /api/v1/policy/simulator:
+    post:
+      operationId: simulatePolicyRules
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Applied and not-applied rule trace
+  /api/v1/regulatory/jurisdictions:
+    get:
+      operationId: listJurisdictions
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Registered jurisdictions
+  /api/v1/regulatory/regulations:
+    get:
+      operationId: listRegulations
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: jurisdiction
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Official-source regulation catalog
+  /api/v1/regulatory/assessments:
+    get:
+      operationId: listApplicabilityAssessments
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Tenant applicability assessments
+  /api/v1/tenants/register:
+    post:
+      operationId: registerTenant
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Tenant and initial organisation created
+  /api/v1/tenants/switch:
+    post:
+      operationId: switchTenant
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Tenant switch approved
+  /api/v1/organisations:
+    get:
+      operationId: listOrganisations
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: header
+          name: X-Tenant-ID
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Organisations in the tenant
+    post:
+      operationId: createOrganisation
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Organisation created
+  /api/v1/auth/me:
+    get:
+      operationId: getAuthenticatedUser
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Authenticated principal
+  /api/v1/auth/sessions:
+    get:
+      operationId: listSessions
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Active sessions
+  /api/v1/auth/history:
+    get:
+      operationId: getLoginHistory
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Login history
+  /api/v1/deletion/connectors:
+    get:
+      operationId: listDeletionConnectors
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: organisation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Tenant-scoped connector registry
+    post:
+      operationId: registerDeletionConnector
+      security:
+        - bearerAuth: []
+      description: Requires privacy-admin. Connector configuration contains allowlists and secret references, never credentials.
+      responses:
+        "201":
+          description: Connector registered
+  /api/v1/deletion/connectors/active:
+    post:
+      operationId: setDeletionConnectorActive
+      security:
+        - bearerAuth: []
+      description: Requires privacy-admin. Deactivating a connector prevents subsequent provider calls.
+      responses:
+        "200":
+          description: Connector activation state changed
+  /api/v1/deletion/requests:
+    get:
+      operationId: listDeletionRequests
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: organisation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Deletion requests and exact targets
+    post:
+      operationId: submitDeletionRequest
+      security:
+        - bearerAuth: []
+      description: Submits exact targets for independent approval. Does not execute provider operations.
+      responses:
+        "202":
+          description: Request submitted for review
+  /api/v1/deletion/requests/review:
+    post:
+      operationId: reviewDeletionRequest
+      security:
+        - bearerAuth: []
+      description: Requires privacy-admin; requester cannot approve their own request.
+      responses:
+        "200":
+          description: Request approved and jobs scheduled, or rejected
+        "409":
+          description: Request is not eligible for review or retention policy blocks approval
+  /api/v1/deletion/jobs:
+    get:
+      operationId: listDeletionJobs
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: organisation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Job queue status and retry metadata
+  /api/v1/deletion/jobs/process:
+    post:
+      operationId: processOneDeletionJob
+      security:
+        - bearerAuth: []
+      description: Requires deletion-operator. Processes at most one due job after a transactionally locked retention and legal-hold check. Provider clients and signing key must be explicitly configured.
+      responses:
+        "200":
+          description: One job processed or no due job found
+        "403":
+          description: Deletion operator role is required
+        "409":
+          description: Job is no longer runnable or policy blocks deletion
+  /api/v1/deletion/attempts:
+    get:
+      operationId: listDeletionAttempts
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: organisation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Append-only job attempts and verification evidence
+  /api/v1/deletion/backups:
+    get:
+      operationId: listBackupExpiryTracking
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: organisation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Backup expiry dates and tracking status
+  /api/v1/deletion/backups/check:
+    post:
+      operationId: updateElapsedBackupExpiryTracking
+      security:
+        - bearerAuth: []
+      description: Requires deletion-operator. Marks elapsed dates only; does not verify or delete backup contents.
+      responses:
+        "200":
+          description: Elapsed expiry records updated
+  /api/v1/deletion/certificates:
+    get:
+      operationId: getDeletionCertificate
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: request_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Signed certificate for fully verified configured targets
+  /api/v1/deletion/history:
+    get:
+      operationId: getDeletionHistory
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: organisation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: target_id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Append-only deletion workflow history
+  /api/v1/admin/users/invitations:
+    post:
+      operationId: inviteUser
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Invitation created
+  /health/live:
+    get:
+      operationId: getLiveness
+      responses:
+        "200":
+          description: Service is alive
+  /health/ready:
+    get:
+      operationId: getReadiness
+      responses:
+        "200":
+          description: Service is ready
+        "503":
+          description: Service is not ready
+  /api/v1/status:
+    get:
+      operationId: getStatus
+      responses:
+        "200":
+          description: Service status
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

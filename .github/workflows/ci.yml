@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run lint --workspace=apps/frontend
+      - run: npm run test --workspace=apps/frontend
+      - run: npm run build --workspace=apps/frontend
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.4"
+          cache-dependency-path: apps/backend/go.sum
+      - run: gofmt -d ./...
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 ./...
+  
+  infrastructure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.18.6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.4"
+      - name: Lint GitHub Actions workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -config-file .github/actionlint.yaml .github/workflows/ci.yml .github/workflows/deploy.yml
+      - run: terraform fmt -check -recursive deploy/terraform
+      - working-directory: deploy/terraform/aws
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+      - name: Lint Helm chart
+        run: |
+          helm lint deploy/helm/global-privacy-os \
+            -f deploy/helm/global-privacy-os/values-staging.yaml \
+            --set aws.certificateArn=arn:aws:acm:us-east-1:000000000000:certificate/ci \
+            --set images.backend.tag=ci \
+            --set images.frontend.tag=ci \
+            --set images.migrations.tag=ci
+          helm lint deploy/helm/global-privacy-os \
+            -f deploy/helm/global-privacy-os/values-production.yaml \
+            --set aws.certificateArn=arn:aws:acm:us-east-1:000000000000:certificate/ci \
+            --set aws.wafAclArn=arn:aws:wafv2:us-east-1:000000000000:regional/webacl/ci/ci \
+            --set images.backend.tag=ci \
+            --set images.frontend.tag=ci \
+            --set images.migrations.tag=ci
+          helm lint deploy/helm/global-privacy-os \
+            -f deploy/helm/global-privacy-os/values-azure.yaml \
+            --set images.backend.tag=ci \
+            --set images.frontend.tag=ci \
+            --set images.migrations.tag=ci
+          helm lint deploy/helm/global-privacy-os \
+            -f deploy/helm/global-privacy-os/values-gcp.yaml \
+            --set images.backend.tag=ci \
+            --set images.frontend.tag=ci \
+            --set images.migrations.tag=ci

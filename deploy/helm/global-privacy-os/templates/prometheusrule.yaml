@@ -1,0 +1,26 @@
+{{- if .Values.alerts.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "global-privacy-os.fullname" . }}
+  labels:
+    {{- include "global-privacy-os.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: global-privacy-os.availability
+      rules:
+        - alert: GlobalPrivacyOSBackendUnavailable
+          expr: up{service="{{ include "global-privacy-os.fullname" . }}-backend"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: GLOBAL PRIVACY OS backend scrape target is unavailable
+        - alert: GlobalPrivacyOSFrontendUnavailable
+          expr: kube_deployment_status_replicas_available{deployment="{{ include "global-privacy-os.fullname" . }}-frontend"} < 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: GLOBAL PRIVACY OS frontend has no available replicas
+{{- end }}

@@ -1,0 +1,17 @@
+{{- if and .Values.auditDocuments.enabled (not .Values.auditDocuments.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "global-privacy-os.fullname" . }}-audit-documents
+  labels:
+    {{- include "global-privacy-os.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    {{- toYaml .Values.auditDocuments.accessModes | nindent 4 }}
+  {{- if .Values.auditDocuments.storageClassName }}
+  storageClassName: {{ .Values.auditDocuments.storageClassName | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.auditDocuments.size }}
+{{- end }}

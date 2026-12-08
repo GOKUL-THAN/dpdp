@@ -1,0 +1,42 @@
+environment: production
+
+imagePullSecrets:
+  - name: global-privacy-os-registry
+
+backend:
+  replicas: 3
+  autoscaling:
+    minReplicas: 3
+    maxReplicas: 20
+
+frontend:
+  replicas: 3
+  autoscaling:
+    minReplicas: 3
+    maxReplicas: 16
+
+auditDocuments:
+  storageClassName: azurefile-csi-premium
+  accessModes:
+    - ReadWriteMany
+  size: 100Gi
+
+nats:
+  storageClassName: managed-csi-premium
+  storageSize: 50Gi
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations: {}
+  hosts:
+    app: privacy.example.com
+    api: api.privacy.example.com
+  tls:
+    - secretName: global-privacy-os-tls
+      hosts:
+        - privacy.example.com
+        - api.privacy.example.com
+
+serviceMonitor:
+  enabled: true

@@ -1,0 +1,14 @@
+DROP TRIGGER IF EXISTS ai_summary_human_approval_guard ON ai_change_summaries;
+DROP TRIGGER IF EXISTS customer_impact_human_approval_guard ON regulatory_customer_impacts;
+DROP FUNCTION IF EXISTS ai_summary_cannot_self_approve();
+DROP FUNCTION IF EXISTS require_human_change_approval();
+DROP TABLE IF EXISTS regulatory_change_history;
+DROP TABLE IF EXISTS regulatory_change_alerts;
+DROP TABLE IF EXISTS regulatory_compliance_tasks;
+DROP TABLE IF EXISTS regulatory_customer_impacts;
+DROP TABLE IF EXISTS ai_change_summaries;
+DROP TABLE IF EXISTS amendment_detections;
+DROP TABLE IF EXISTS regulatory_publications;
+DROP TABLE IF EXISTS regulatory_document_versions;
+DROP TABLE IF EXISTS ingested_regulatory_documents;
+DROP TABLE IF EXISTS official_source_monitors;

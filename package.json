@@ -1,0 +1,30 @@
+{
+  "name": "global-privacy-os",
+  "private": true,
+  "workspaces": [
+    "apps/frontend"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/frontend",
+    "build": "npm run build --workspace=apps/frontend",
+    "lint": "npm run lint --workspace=apps/frontend",
+    "test": "npm run test --workspace=apps/frontend",
+    "backend:test": "go test ./apps/backend/...",
+    "backend:format": "gofmt -w apps/backend",
+    "backend:lint": "go vet ./apps/backend/...",
+    "infra:up": "docker compose --env-file .env.development -f deploy/docker/docker-compose.development.yml up --build",
+    "infra:down": "docker compose -f deploy/docker/docker-compose.development.yml down",
+    "infra:reset": "docker compose -f deploy/docker/docker-compose.development.yml down -v",
+    "frontend:test": "npm run test --workspace=apps/frontend",
+    "format": "npm run backend:format && npm run prettier:write",
+    "prettier:write": "prettier --write \"apps/frontend/**/*.{ts,tsx,json,css}\" \"*.json\" \"*.md\" \"docs/**/*.md\"",
+    "prettier:check": "prettier --check \"apps/frontend/**/*.{ts,tsx,json,css}\" \"*.json\" \"*.md\" \"docs/**/*.md\""
+  },
+  "engines": {
+    "node": ">=20",
+    "npm": ">=10"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.2"
+  }
+}

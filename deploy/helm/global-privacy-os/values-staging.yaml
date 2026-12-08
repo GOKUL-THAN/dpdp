@@ -1,0 +1,52 @@
+environment: staging
+
+imagePullSecrets:
+  - name: global-privacy-os-registry
+
+images:
+  backend:
+    tag: staging
+  frontend:
+    tag: staging
+  migrations:
+    tag: staging
+
+databaseTLS:
+  enabled: true
+
+backend:
+  replicas: 2
+  autoscaling:
+    minReplicas: 2
+    maxReplicas: 4
+
+frontend:
+  replicas: 2
+  autoscaling:
+    minReplicas: 2
+    maxReplicas: 4
+
+auditDocuments:
+  storageClassName: efs-sc
+  accessModes:
+    - ReadWriteMany
+  size: 10Gi
+
+nats:
+  storageClassName: gp3
+  storageSize: 10Gi
+
+ingress:
+  enabled: true
+  className: alb
+  hosts:
+    app: staging.privacy.example.com
+    api: staging-api.privacy.example.com
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+
+serviceMonitor:
+  enabled: true

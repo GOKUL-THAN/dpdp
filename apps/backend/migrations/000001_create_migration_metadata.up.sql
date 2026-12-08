@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS migration_metadata (
+    id BIGSERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

@@ -1,0 +1,288 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: Protected deployment environment
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      release_sha:
+        description: Staging-tested 40-character commit SHA (required for production)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      actions: read
+    outputs:
+      target_environment: ${{ steps.target.outputs.environment }}
+      image_tag: ${{ steps.target.outputs.image_tag }}
+      image_prefix: ${{ steps.images.outputs.prefix }}
+      app_url: ${{ steps.target.outputs.app_url }}
+      api_url: ${{ steps.target.outputs.api_url }}
+      keycloak_url: ${{ steps.target.outputs.keycloak_url }}
+      keycloak_realm: ${{ steps.target.outputs.keycloak_realm }}
+      keycloak_web_client_id: ${{ steps.target.outputs.keycloak_web_client_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.target_environment == 'production' && inputs.release_sha || github.sha }}
+      - name: Resolve deployment target and public frontend configuration
+        id: target
+        env:
+          REQUESTED_ENVIRONMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.target_environment || 'staging' }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          GH_TOKEN: ${{ github.token }}
+          STAGING_API_URL: ${{ vars.STAGING_API_URL }}
+          PRODUCTION_API_URL: ${{ vars.PRODUCTION_API_URL }}
+          STAGING_APP_URL: ${{ vars.STAGING_APP_URL }}
+          PRODUCTION_APP_URL: ${{ vars.PRODUCTION_APP_URL }}
+          STAGING_KEYCLOAK_URL: ${{ vars.STAGING_KEYCLOAK_URL }}
+          PRODUCTION_KEYCLOAK_URL: ${{ vars.PRODUCTION_KEYCLOAK_URL }}
+          KEYCLOAK_REALM: ${{ vars.KEYCLOAK_REALM || 'global-privacy-os' }}
+          KEYCLOAK_WEB_CLIENT_ID: ${{ vars.KEYCLOAK_WEB_CLIENT_ID || 'global-privacy-os-web' }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Deployments must originate from main." >&2
+            exit 1
+          fi
+          if [ "$REQUESTED_ENVIRONMENT" = production ]; then
+            if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "Production requires a full 40-character release_sha." >&2
+              exit 1
+            fi
+            git fetch origin main --quiet
+            if ! git merge-base --is-ancestor "$RELEASE_SHA" origin/main; then
+              echo "The production release must be reachable from main." >&2
+              exit 1
+            fi
+            staging_runs="$(gh api \
+              "repos/${GITHUB_REPOSITORY}/actions/workflows/deploy.yml/runs?branch=main&head_sha=${RELEASE_SHA}&status=completed" \
+              --jq '[.workflow_runs[] | select(.event == "push" and .conclusion == "success")] | length')"
+            if [ "$staging_runs" -lt 1 ]; then
+              echo "The release SHA has no successful push-triggered staging deployment." >&2
+              exit 1
+            fi
+          fi
+          case "$REQUESTED_ENVIRONMENT" in
+            staging)
+              api_url="$STAGING_API_URL"
+              app_url="$STAGING_APP_URL"
+              keycloak_url="$STAGING_KEYCLOAK_URL"
+              ;;
+            production)
+              api_url="$PRODUCTION_API_URL"
+              app_url="$PRODUCTION_APP_URL"
+              keycloak_url="$PRODUCTION_KEYCLOAK_URL"
+              ;;
+            *)
+              echo "Unsupported deployment environment." >&2
+              exit 1
+              ;;
+          esac
+          case "$api_url" in https://*) ;; *) echo "The API URL must use HTTPS." >&2; exit 1 ;; esac
+          case "$app_url" in https://*) ;; *) echo "The application URL must use HTTPS." >&2; exit 1 ;; esac
+          case "$keycloak_url" in https://*) ;; *) echo "The Keycloak URL must use HTTPS." >&2; exit 1 ;; esac
+          echo "environment=$REQUESTED_ENVIRONMENT" >> "$GITHUB_OUTPUT"
+          echo "image_tag=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "app_url=$app_url" >> "$GITHUB_OUTPUT"
+          echo "api_url=$api_url" >> "$GITHUB_OUTPUT"
+          echo "keycloak_url=$keycloak_url" >> "$GITHUB_OUTPUT"
+          echo "keycloak_realm=$KEYCLOAK_REALM" >> "$GITHUB_OUTPUT"
+          echo "keycloak_web_client_id=$KEYCLOAK_WEB_CLIENT_ID" >> "$GITHUB_OUTPUT"
+      - name: Configure image names
+        id: images
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          owner="$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          echo "prefix=ghcr.io/$owner/global-privacy-os" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        if: steps.target.outputs.environment == 'staging'
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          push: true
+          tags: ${{ steps.images.outputs.prefix }}-backend:${{ steps.target.outputs.image_tag }}
+      - uses: docker/build-push-action@v6
+        if: steps.target.outputs.environment == 'staging'
+        with:
+          context: .
+          file: deploy/docker/Dockerfile.frontend
+          push: true
+          tags: ${{ steps.images.outputs.prefix }}-frontend:${{ steps.target.outputs.image_tag }}
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ steps.target.outputs.api_url }}
+            NEXT_PUBLIC_KEYCLOAK_URL=${{ steps.target.outputs.keycloak_url }}
+            NEXT_PUBLIC_KEYCLOAK_REALM=${{ steps.target.outputs.keycloak_realm }}
+            NEXT_PUBLIC_KEYCLOAK_CLIENT_ID=${{ steps.target.outputs.keycloak_web_client_id }}
+      - uses: docker/build-push-action@v6
+        if: steps.target.outputs.environment == 'staging'
+        with:
+          context: .
+          file: apps/backend/Dockerfile.migrations
+          push: true
+          tags: ${{ steps.images.outputs.prefix }}-migrations:${{ steps.target.outputs.image_tag }}
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.images.outputs.prefix }}-backend:${{ steps.target.outputs.image_tag }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.images.outputs.prefix }}-frontend:${{ steps.target.outputs.image_tag }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.images.outputs.prefix }}-migrations:${{ steps.target.outputs.image_tag }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+
+  deploy:
+    needs: build-and-scan
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, linux, deployment]
+    environment: ${{ needs.build-and-scan.outputs.target_environment }}
+    permissions:
+      contents: read
+      id-token: write
+      packages: read
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME }}
+      K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE }}
+      RDS_INSTANCE_ID: ${{ vars.RDS_INSTANCE_ID }}
+      AWS_CERTIFICATE_ARN: ${{ vars.AWS_CERTIFICATE_ARN }}
+      AWS_WAF_ACL_ARN: ${{ vars.AWS_WAF_ACL_ARN }}
+      RUNTIME_SECRET_NAME: ${{ vars.RUNTIME_SECRET_NAME || 'global-privacy-os-runtime' }}
+      AWS_RUNTIME_SECRET_NAME: ${{ vars.AWS_RUNTIME_SECRET_NAME }}
+      AWS_NATS_SECRET_NAME: ${{ vars.AWS_NATS_SECRET_NAME }}
+      AWS_IMAGE_PULL_SECRET_NAME: ${{ vars.AWS_IMAGE_PULL_SECRET_NAME }}
+      KEYCLOAK_REALM: ${{ needs.build-and-scan.outputs.keycloak_realm }}
+      KEYCLOAK_WEB_CLIENT_ID: ${{ needs.build-and-scan.outputs.keycloak_web_client_id }}
+      APP_URL: ${{ needs.build-and-scan.outputs.app_url }}
+      API_URL: ${{ needs.build-and-scan.outputs.api_url }}
+      KEYCLOAK_URL: ${{ needs.build-and-scan.outputs.keycloak_url }}
+      IMAGE_PREFIX: ${{ needs.build-and-scan.outputs.image_prefix }}
+      IMAGE_TAG: ${{ needs.build-and-scan.outputs.image_tag }}
+      TARGET_ENVIRONMENT: ${{ needs.build-and-scan.outputs.target_environment }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build-and-scan.outputs.image_tag }}
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.34.0
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.18.6
+      - name: Validate deployment configuration
+        run: |
+          if [ -z "$AWS_REGION" ] || [ -z "$EKS_CLUSTER_NAME" ] || \
+             [ -z "$K8S_NAMESPACE" ] || [ -z "$AWS_CERTIFICATE_ARN" ]; then
+            echo "AWS_REGION, EKS_CLUSTER_NAME, K8S_NAMESPACE, and AWS_CERTIFICATE_ARN are required." >&2
+            exit 1
+          fi
+          if [ -z "$AWS_RUNTIME_SECRET_NAME" ] || [ -z "$AWS_NATS_SECRET_NAME" ] || \
+             [ -z "$AWS_IMAGE_PULL_SECRET_NAME" ]; then
+            echo "AWS_RUNTIME_SECRET_NAME, AWS_NATS_SECRET_NAME, and AWS_IMAGE_PULL_SECRET_NAME are required." >&2
+            exit 1
+          fi
+          expected_namespace="global-privacy-os-${TARGET_ENVIRONMENT}"
+          if [ "$K8S_NAMESPACE" != "$expected_namespace" ]; then
+            echo "K8S_NAMESPACE must be $expected_namespace." >&2
+            exit 1
+          fi
+          if [ "$TARGET_ENVIRONMENT" = production ] && [ -z "$AWS_WAF_ACL_ARN" ]; then
+            echo "AWS_WAF_ACL_ARN is required for production." >&2
+            exit 1
+          fi
+      - name: Update production database recovery point
+        if: needs.build-and-scan.outputs.target_environment == 'production'
+        run: |
+          if [ -z "$RDS_INSTANCE_ID" ]; then echo "RDS_INSTANCE_ID is required for production." >&2; exit 1; fi
+          snapshot="gpos-production-before-${IMAGE_TAG}"
+          if ! aws rds describe-db-snapshots --db-snapshot-identifier "$snapshot" >/dev/null 2>&1; then
+            aws rds create-db-snapshot \
+              --db-instance-identifier "$RDS_INSTANCE_ID" \
+              --db-snapshot-identifier "$snapshot" >/dev/null
+          fi
+          aws rds wait db-snapshot-available --db-snapshot-identifier "$snapshot"
+      - name: Configure private EKS access
+        run: aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION"
+      - name: Sync runtime secrets from AWS Secrets Manager
+        run: |
+          command -v envsubst >/dev/null
+          export K8S_NAMESPACE AWS_RUNTIME_SECRET_NAME AWS_NATS_SECRET_NAME AWS_IMAGE_PULL_SECRET_NAME
+          export K8S_RUNTIME_SECRET_NAME="$RUNTIME_SECRET_NAME"
+          envsubst < deploy/kubernetes/aws/external-secrets.tmpl | kubectl apply -f -
+      - name: Wait for runtime, NATS, and image-pull secrets
+        run: |
+          for name in "$RUNTIME_SECRET_NAME" global-privacy-os-nats global-privacy-os-registry; do
+            kubectl wait --for=condition=Ready "externalsecret.external-secrets.io/$name" \
+              --namespace "$K8S_NAMESPACE" --timeout=5m
+          done
+      - name: Deploy and wait for acceptance probes
+        run: |
+          helm upgrade --install global-privacy-os deploy/helm/global-privacy-os \
+            --namespace "$K8S_NAMESPACE" \
+            -f "deploy/helm/global-privacy-os/values-${TARGET_ENVIRONMENT}.yaml" \
+            --set images.backend.repository="${IMAGE_PREFIX}-backend" \
+            --set images.backend.tag="$IMAGE_TAG" \
+            --set images.frontend.repository="${IMAGE_PREFIX}-frontend" \
+            --set images.frontend.tag="$IMAGE_TAG" \
+            --set images.migrations.repository="${IMAGE_PREFIX}-migrations" \
+            --set images.migrations.tag="$IMAGE_TAG" \
+            --set aws.certificateArn="$AWS_CERTIFICATE_ARN" \
+            --set aws.wafAclArn="$AWS_WAF_ACL_ARN" \
+            --set runtimeSecretName="$RUNTIME_SECRET_NAME" \
+            --set config.keycloakWebClientID="$KEYCLOAK_WEB_CLIENT_ID" \
+            --atomic \
+            --wait \
+            --timeout 20m
+          kubectl rollout status deployment/global-privacy-os-global-privacy-os-backend \
+            --namespace "$K8S_NAMESPACE" --timeout=5m
+          kubectl rollout status deployment/global-privacy-os-global-privacy-os-frontend \
+            --namespace "$K8S_NAMESPACE" --timeout=5m
+          kubectl get pods,services,ingress --namespace "$K8S_NAMESPACE"
+      - name: Run HTTPS and application acceptance checks
+        env:
+          APP_URL: ${{ needs.build-and-scan.outputs.app_url }}
+          API_URL: ${{ needs.build-and-scan.outputs.api_url }}
+          KEYCLOAK_URL: ${{ needs.build-and-scan.outputs.keycloak_url }}
+          KEYCLOAK_REALM: ${{ needs.build-and-scan.outputs.keycloak_realm }}
+        run: bash scripts/deployment-smoke.sh

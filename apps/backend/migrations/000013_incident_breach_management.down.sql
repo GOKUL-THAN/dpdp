@@ -1,0 +1,10 @@
+DROP TABLE incident_notification_obligations;
+DROP TABLE incident_notification_rule_reviews;
+DROP TABLE incident_notification_rules;
+DROP TABLE incident_evidence;
+DROP TABLE incident_events;
+DROP TABLE incident_targets;
+DROP TABLE incident_alerts;
+DROP TABLE security_incidents;
+DROP FUNCTION reject_incident_evidence_mutation();
+DROP FUNCTION protect_incident_rule();
